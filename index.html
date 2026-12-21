@@ -1114,6 +1114,19 @@ const EXTRA2={"a button nose":["have a button nose","has a button nose","with a 
 const SILENT=new Set(['a button nose','when + quá khứ đơn, quá khứ tiếp diễn','while + quá khứ tiếp diễn, quá khứ đơn','quá khứ tiếp diễn + while + quá khứ tiếp diễn']);
 const EDITEN={"1|can you + v ...?":'Can you + V?'};
 const EDIT={
+ "2|a little + adj":"Hơi + tính từ, mức nhẹ, ví dụ hơi thừa cân. Cụm bắt đầu bằng mạo từ a",
+ "2|enjoy + v-ing":"Thích, hưởng thụ việc làm gì. Sau động từ này là V-ing, không dùng to V",
+ "2|love to v":"Rất thích làm gì. Sau động từ này dùng to V",
+ "2|what does s look like?":"Câu hỏi: ai hoặc cái gì trông như thế nào? Hỏi về ngoại hình, bắt đầu bằng từ để hỏi",
+ "2|does s have + đặc điểm?":"Câu hỏi Có/Không: anh ấy hoặc cô ấy có râu, tóc dài, mắt xanh không? Chủ ngữ ngôi thứ ba số ít",
+ "2|s + has + adj + hair / eyes / a beard":"Câu khẳng định: anh ấy hoặc cô ấy có tóc dài, mắt nâu, có râu. Ngôi thứ ba số ít, có tính từ",
+ "2|when at home / when you go out":"Khi ở nhà, dạng rút gọn không có chủ ngữ / Khi bạn ra ngoài, dạng có đủ chủ ngữ",
+ "2|how much does s weigh?":"Hỏi ai hoặc vật gì nặng bao nhiêu cân, câu hỏi bắt đầu bằng How much",
+ "2|do / does + s + v":"Mở đầu câu hỏi Có/Không ở thì hiện tại đơn: trợ động từ + chủ ngữ + động từ nguyên mẫu",
+ "2|s + do not / does not + v":"Câu phủ định ở thì hiện tại đơn: chủ ngữ + trợ động từ phủ định + động từ nguyên mẫu",
+ "2|give sb + bệnh":"Lây bệnh cho ai, ví dụ lây cảm cho em. Cấu trúc give + người + bệnh",
+ "2|keep sb + adj":"Giữ cho ai ở trạng thái nào, ví dụ giữ cho bạn khỏe mạnh. Cấu trúc keep + người + tính từ",
+ "2|during + danh từ":"Trong suốt một khoảng thời gian hoặc sự kiện. Sau nó là danh từ",
 "2|the + adj (the elderly)":"Những người cao tuổi, nói chung cả nhóm (the + tính từ)",
  '1|get married':'Kết hôn (với ai) — lấy vợ, lấy chồng',
  "1|born":"Được sinh ra — chỉ một từ",
@@ -1249,6 +1262,7 @@ function render(){
   if(S)renderSession();else vHome($('#view'));
 }
 function vHome(v){
+  const SESS=sessLoad();
   if(DAYPICK==null)DAYPICK=nextDay();
   const n=DAYPICK,nd=dayOf(n).length,due=dueOf(n).length,all=dueOf(0).length;
   const c={new:0,lrn:0,mas:0};ITEMS.forEach(x=>{const p=prog(x.id);if(!p)c.new++;else if(p.b>=4)c.mas++;else c.lrn++});
@@ -1259,7 +1273,8 @@ function vHome(v){
   '<div class="home"><div class="col">'+
   '<section class="card"><h3>Hôm nay học ngày nào?</h3><div class="row"><select id="dayPick" aria-label="Chọn ngày">'+
    DAYS.map(d=>'<option value="'+d+'"'+(n===d?' selected':'')+'>Ngày '+d+(st.done[d]?' ✓':'')+'</option>').join('')+'</select><span class="mute small grow">'+nd+' mục mới của ngày '+n+' + '+Math.min(due,REVCAP)+' mục ôn lại (học mục mới trước)</span></div>'+
-   '<div style="height:10px"></div><button class="pri big" data-a="start">▶ Bắt đầu ôn ngày '+n+'</button>'+
+   (SESS?'<div style="height:10px"></div><button class="pri big" data-a="resume">▶ Tiếp tục phiên đang dở (còn '+SESS.queue.length+' mục)</button>':'')+
+   '<div style="height:10px"></div><button class="'+(SESS?'':'pri ')+'big" data-a="start">▶ Bắt đầu ôn ngày '+n+'</button>'+
    (all?'<div style="height:8px"></div><button class="big" data-a="reviewonly">Chỉ ôn lại mục đến hạn ('+all+')</button>':'')+
   '</section>'+
   '<div class="stats"><div class="stat"><b>'+c.new+'</b><span>chưa học</span></div><div class="stat"><b>'+c.lrn+'</b><span>đang học</span></div><div class="stat"><b>'+c.mas+'</b><span>đã chắc</span></div></div>'+
@@ -1272,6 +1287,18 @@ function vHome(v){
 
 /* ===== Phiên ôn ===== */
 const REVCAP=30;
+/* lưu phiên đang làm dở trên máy này (không đồng bộ), để tải lại trang hay quay lại sau vẫn tiếp tục đúng chỗ */
+const SESKEY='sotay_sess';
+function sessSave(){try{
+  if(!S||!S.queue.length){localStorage.removeItem(SESKEY);return}
+  localStorage.setItem(SESKEY,JSON.stringify({day:today(),n:S.n,queue:S.queue,total:S.total,done:[...S.done],ok:S.ok,bad:S.bad,wrong:[...S.wrongIds],phase:S.phase,fb:S.fb||null,hint:S.hint||0}))}catch(e){}}
+function sessLoad(){try{
+  const d=JSON.parse(localStorage.getItem(SESKEY));if(!d||d.day!==today())return null;
+  d.queue=(d.queue||[]).filter(q=>byId[q.id]);if(!d.queue.length)return null;
+  return d}catch(e){return null}}
+function sessResume(d){
+  S={n:d.n,queue:d.queue,total:d.total,done:new Set(d.done),ok:d.ok,bad:d.bad,wrongIds:new Set(d.wrong),phase:d.phase==='fb'&&d.fb?'fb':'q',hint:d.hint||0};
+  if(S.phase==='fb')S.fb=d.fb;render();window.scrollTo(0,0)}
 function startDay(n){
   const neu=shuffle(n?dayOf(n):[]);
   /* mục mới của ngày chọn học TRƯỚC; mục ôn lại chỉ thêm tối đa REVCAP, ưu tiên mục hay sai rồi đến mục quá hạn lâu nhất */
@@ -1307,7 +1334,7 @@ function infoCard(x){
   (USE[ukey(x)]&&USE[ukey(x)].u&&USE[ukey(x)].u.length?'<div class="use"><b class="small">Cách dùng để đặt câu</b>'+USE[ukey(x)].u.map(e=>'<div class="ue"><div class="small mute">'+esc(e.vi)+'</div><div class="up">'+esc(e.p)+'</div><div class="small">'+esc(e.e)+'</div></div>').join('')+'</div>':relatedOf(x).length?'<div class="small mute" style="margin-top:4px">Dùng trong mẫu: <b>'+esc(relatedOf(x).map(y=>y.en).join(' · '))+'</b></div>':'')+
   '<div class="row" style="margin-top:8px;gap:6px"><span class="tag">'+esc(x.t)+'</span><span class="tag">Ngày '+x.d+'</span><button class="sm" data-a="say" data-t="'+esc(x.en)+'" aria-label="Nghe" style="margin-left:auto">🔊 Nghe</button></div>'}
 function renderSession(){
-  const v=$('#view');
+  const v=$('#view');sessSave();
   if(!S.queue.length){
     if(S.n)st.done[S.n]=1;DAYPICK=null;save();
     const tot=S.ok+S.bad,pct=tot?Math.round(100*S.ok/tot):100,w=[...S.wrongIds].map(id=>byId[id]);
@@ -1379,6 +1406,7 @@ function record(ok,extra){
   if(it.first)p.u=Date.now();S.fb=Object.assign({ok,pb},extra||{});S.phase='fb';S.hint=0;save();render();
 }
 const actions={
+  resume:()=>{const d=sessLoad();if(d)sessResume(d);else{toast('Không còn phiên dở');render()}},
   start:()=>startDay(DAYPICK),
   reviewonly:()=>startDay(0),
   exit:()=>{S=null;render();window.scrollTo(0,0)},
@@ -1482,7 +1510,7 @@ function syncEnable(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
 window.addEventListener('online',()=>syncNow());
 
-render();
+{const d=sessLoad();if(d)sessResume(d);else render()}
 syncNow();
 </script>
 </body>
