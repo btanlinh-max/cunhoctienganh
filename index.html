@@ -1257,7 +1257,7 @@ function vHome(v){
   '<div class="topbar"><h1>🧩 Sổ tay cụm từ</h1><span>'+(s?'<span class="tag w">🔥 '+s+' ngày liền</span> ':'')+'<span class="small mute" id="syncState">'+syncLabel()+'</span></span></div>'+
   '<div class="home"><div class="col">'+
   '<section class="card"><h3>Hôm nay học ngày nào?</h3><div class="row"><select id="dayPick" aria-label="Chọn ngày">'+
-   DAYS.map(d=>'<option value="'+d+'"'+(n===d?' selected':'')+'>Ngày '+d+(st.done[d]?' ✓':'')+'</option>').join('')+'</select><span class="mute small grow">'+nd+' mục của ngày '+n+' + '+due+' mục ôn lại từ các ngày trước</span></div>'+
+   DAYS.map(d=>'<option value="'+d+'"'+(n===d?' selected':'')+'>Ngày '+d+(st.done[d]?' ✓':'')+'</option>').join('')+'</select><span class="mute small grow">'+nd+' mục mới của ngày '+n+' + '+Math.min(due,REVCAP)+' mục ôn lại (học mục mới trước)</span></div>'+
    '<div style="height:10px"></div><button class="pri big" data-a="start">▶ Bắt đầu ôn ngày '+n+'</button>'+
    (all?'<div style="height:8px"></div><button class="big" data-a="reviewonly">Chỉ ôn lại mục đến hạn ('+all+')</button>':'')+
   '</section>'+
@@ -1270,9 +1270,13 @@ function vHome(v){
 }
 
 /* ===== Phiên ôn ===== */
+const REVCAP=30;
 function startDay(n){
-  const rev=shuffle(dueOf(n)),neu=shuffle(n?dayOf(n):[]);
-  const queue=rev.concat(neu).map(x=>({id:x.id,first:true}));
+  const neu=shuffle(n?dayOf(n):[]);
+  /* mục mới của ngày chọn học TRƯỚC; mục ôn lại chỉ thêm tối đa REVCAP, ưu tiên mục hay sai rồi đến mục quá hạn lâu nhất */
+  const dueAll=dueOf(n).sort((a,b)=>(prog(a.id).b-prog(b.id).b)||(prog(a.id).d-prog(b.id).d));
+  const rev=n?shuffle(dueAll.slice(0,REVCAP)):shuffle(dueAll);
+  const queue=neu.concat(rev).map(x=>({id:x.id,first:true}));
   if(!queue.length){toast('Hôm nay không còn mục nào để ôn 🎉');return}
   S={n,queue,total:queue.length,done:new Set(),ok:0,bad:0,wrongIds:new Set(),phase:'q',hint:0};render();window.scrollTo(0,0);
 }
